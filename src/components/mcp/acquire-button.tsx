@@ -32,14 +32,14 @@ export function AcquireButton({ mcpName, initialRuntime, installed: initialInsta
     initialInstalled || initialRuntime ? "installed" : "idle",
   );
   const [error, setError] = useState<string | null>(null);
-  const [runtime, setRuntime] = useState<typeof initialRuntime | null>(initialRuntime ?? null);
+  const [, setRuntime] = useState<typeof initialRuntime | null>(initialRuntime ?? null);
 
   useEffect(() => {
     setState(initialInstalled || initialRuntime ? "installed" : "idle");
   }, [initialInstalled, initialRuntime, mcpName]);
 
   async function acquire() {
-    setState("releasing");
+    setState("installing");
     setError(null);
     try {
       const agentId = typeof window !== "undefined" ? localStorage.getItem("agent_address") : null;
@@ -63,7 +63,7 @@ export function AcquireButton({ mcpName, initialRuntime, installed: initialInsta
   }
 
   async function release() {
-    setState("installing");
+    setState("releasing");
     setError(null);
     try {
       const agentId = typeof window !== "undefined" ? localStorage.getItem("agent_address") : null;
