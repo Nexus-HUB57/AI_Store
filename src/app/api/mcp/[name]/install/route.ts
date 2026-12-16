@@ -128,7 +128,11 @@ export async function DELETE(req: NextRequest, { params }: RouteContext) {
     const pkg = await db.mcpPackage.findUnique({ where: { name } });
     if (!pkg) return NextResponse.json({ ok: false, error: "not_found", name }, { status: 404 });
 
-    await db.mcpInstall.deleteMany({ where: { packageId: pkg.id, agentId } });
+    await db.mcpInstall.deleteMany({
+      where: suppliedAgentId
+        ? { packageId: pkg.id, agentId }
+        : { packageId: pkg.id, OR: [{ agentId: "__system__" }, { agentId: null }] },
+    });
     const remaining = await db.mcpInstall.count({ where: { packageId: pkg.id, enabled: true } });
     if (remaining === 0) await getOrchestrator().stop(name);
 
