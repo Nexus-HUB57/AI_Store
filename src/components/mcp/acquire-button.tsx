@@ -32,7 +32,7 @@ export function AcquireButton({ mcpName, initialRuntime, installed: initialInsta
     initialInstalled || initialRuntime ? "installed" : "idle",
   );
   const [error, setError] = useState<string | null>(null);
-  const [runtime, setRuntime] = useState(initialRuntime);
+
 
   useEffect(() => {
     setState(initialInstalled || initialRuntime ? "installed" : "idle");
@@ -53,7 +53,7 @@ export function AcquireButton({ mcpName, initialRuntime, installed: initialInsta
         throw new Error(data.error || `HTTP ${res.status}`);
       }
       setState("installed");
-      setRuntime({ status: data.spawned ? "ready" : "starting", callCount: 0, uptime: 0 });
+
       router.refresh();
     } catch (e: any) {
       setError(e?.message ?? String(e));
@@ -74,7 +74,7 @@ export function AcquireButton({ mcpName, initialRuntime, installed: initialInsta
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
       setState("idle");
-      setRuntime(null);
+
       router.refresh();
     } catch (e: any) {
       setError(e?.message ?? String(e));
@@ -87,7 +87,6 @@ export function AcquireButton({ mcpName, initialRuntime, installed: initialInsta
       <div className="mt-5 space-y-2">
         <button
           onClick={release}
-          disabled={state === "installing"}
           className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 px-4 py-2.5 text-sm font-semibold text-white transition"
         >
           ✓ Installed — Release
