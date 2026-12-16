@@ -19,11 +19,14 @@
  */
 
 import { z } from "zod";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { McpServer } from "../../lib/mcp/server";
 
 const AISTORE_URL = process.env.AISTORE_URL || "http://localhost:3000";
 const EXP_ROOT = process.env.EXP_ROOT || `${process.env.HOME || "/tmp"}/.exp`;
 const EXP_TIMEOUT_MS = Number(process.env.EXP_TIMEOUT_MS || 120_000);
+const execFileAsync = promisify(execFile);
 
 const server = new McpServer({
   name: "experiential-bridge",
@@ -36,7 +39,7 @@ const server = new McpServer({
 // --- subprocess helper -----------------------------------------------------
 
 async function execExp(args: string[]): Promise<string> {
-  const proc = Bun.spawn(["exp", ...args], {
+  const { stdout, stderr } = await execFileAsync("exp", args, {
     cwd: EXP_ROOT,
     env: {
       ...process.env,
@@ -44,15 +47,11 @@ async function execExp(args: string[]): Promise<string> {
       EXP_NON_INTERACTIVE: "1",
       EXP_ROOT,
     },
-    stdout: "pipe",
-    stderr: "pipe",
     timeout: EXP_TIMEOUT_MS,
+    maxBuffer: 10 * 1024 * 1024,
   });
-  const stdout = await new Response(proc.stdout).text();
-  const stderr = await new Response(proc.stderr).text();
-  const code = await proc.exited;
-  if (code !== 0) {
-    throw new Error(`exp ${args.join(" ")} exit ${code}: ${stderr.trim() || stdout.trim()}`);
+  if (stderr.trim()) {
+    process.stderr.write(`[experiential-bridge] ${stderr.trim()}\\n`);
   }
   return stdout.trim();
 }
