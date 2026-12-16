@@ -117,9 +117,10 @@ export async function DELETE(req: NextRequest, { params }: RouteContext) {
   try {
     const { name } = await params;
     const body = await readBody(req);
-    const agentId = typeof body.agentId === "string" && body.agentId.trim()
+    const suppliedAgentId = typeof body.agentId === "string" && body.agentId.trim()
       ? body.agentId.trim()
       : null;
+    const agentId = suppliedAgentId ?? "__system__";
     if (agentId && agentId.length > 128) {
       return NextResponse.json({ ok: false, error: "invalid_agent_id" }, { status: 400 });
     }
