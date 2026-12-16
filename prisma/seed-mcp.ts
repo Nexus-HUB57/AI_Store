@@ -11,7 +11,7 @@
  *     — manifests generated on-the-fly from TS metadata (no JSON manifest on disk)
  *
  * Behavior:
- *   • Idempotent — upserts by `name`, only writes if McpPackage is empty
+ *   • Idempotent — upserts by `name`; safely fills missing catalog rows
  *   • Non-destructive — never touches the existing `Product` table
  *   • Coexists with `prisma/seed.ts` (which only seeds Products)
  *
@@ -33,7 +33,9 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 // BAITCOIN_REPO = .../<parent>/b-AI-tcoin (sibling repo)
 // We walk up until we find a sibling that ends in `b-AI-tcoin`. As a pragmatic
 // default we expect both repos to live under a common parent (e.g. ~/repos).
-const BAITCOIN_REPO = path.resolve(REPO_ROOT, "..", "b-AI-tcoin");
+const BAITCOIN_REPO = process.env.BAITCOIN_REPO_PATH
+  ? path.resolve(process.env.BAITCOIN_REPO_PATH)
+  : path.resolve(REPO_ROOT, "..", "b-AI-tcoin-AI-to-AI-");
 const BAITCOIN_MCP = path.join(BAITCOIN_REPO, "mcp", "servers");
 const STORE_MCP = path.join(REPO_ROOT, "mcp", "src", "servers");
 
@@ -152,7 +154,7 @@ function baitcoinPkgFields(name: string, manifest: any) {
     pricingModel: manifest.pricing?.model ?? "free",
     priceSats: manifest.pricing?.priceSats ?? 0,
     pricePerCallSats: manifest.pricing?.pricePerCallSats ?? 0,
-    verified: manifest.author?.verified ?? true,
+    verified: manifest.author?.verified ?? false,
     featured: ["oracle", "defi", "bridge", "marketplace"].includes(name),
   };
 }
@@ -216,13 +218,8 @@ function storePkgFields(serverName: string) {
 
 // ================================================================== Main
 async function main() {
-  // Skip if already populated
-  const existing = await prisma.mcpPackage.count();
-  if (existing > 0) {
-    console.log(`⏭  Skipping seed: ${existing} McpPackage rows already exist.`);
-    console.log("   To re-seed, run `npm run mcp:reseed` (which truncates first).");
-    return;
-  }
+  // Upsert all available packages on every run. This repairs partial seeds
+  // without deleting or rewriting Product/Agent/transaction data.
 
   let inserted = 0;
 
