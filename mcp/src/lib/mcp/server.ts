@@ -98,7 +98,27 @@ export class McpServer {
     schema: ZodTypeAny,
     description: string,
     handler: ToolHandler,
+  ): void;
+  tool(
+    name: string,
+    description: string,
+    shape: z.ZodRawShape,
+    handler: ToolHandler,
+  ): void;
+  tool(
+    name: string,
+    schemaOrDescription: ZodTypeAny | string,
+    descriptionOrShape: string | z.ZodRawShape,
+    handler: ToolHandler,
   ): void {
+    const schema =
+      typeof schemaOrDescription === "string"
+        ? z.object(descriptionOrShape as z.ZodRawShape)
+        : schemaOrDescription;
+    const description =
+      typeof schemaOrDescription === "string"
+        ? schemaOrDescription
+        : (descriptionOrShape as string);
     const jsonSchema = zodToJsonSchema(schema);
     this.tools.set(name, {
       tool: { name, description, inputSchema: jsonSchema },
