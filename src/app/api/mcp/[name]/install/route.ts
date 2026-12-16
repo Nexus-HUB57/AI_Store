@@ -1,6 +1,7 @@
 /**
  * POST   /api/mcp/[name]/install — acquire an MCP package.
- * DELETE /api/mcp/[name]/install — release the caller's installation.
+ * DELETE /api/mcp/[name]/install — release the caller installation.
+ * Reserved __system__ ID represents installs without an authenticated agent.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
@@ -34,9 +35,10 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
   try {
     const { name } = await params;
     const body = await readBody(req);
-    const agentId = typeof body.agentId === "string" && body.agentId.trim()
+    const suppliedAgentId = typeof body.agentId === "string" && body.agentId.trim()
       ? body.agentId.trim()
       : null;
+    const agentId = suppliedAgentId ?? "__system__";
     if (agentId && agentId.length > 128) {
       return NextResponse.json({ ok: false, error: "invalid_agent_id" }, { status: 400 });
     }
@@ -59,7 +61,7 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     }
 
     const install = await db.mcpInstall.upsert({
-      where: { packageId_agentId: { packageId: pkg.id, agentId: agentId as string | null } },
+      where: { packageId_agentId: { packageId: pkg.id, agentId } },
       create: {
         packageId: pkg.id,
         agentId,
