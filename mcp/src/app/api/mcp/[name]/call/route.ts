@@ -1,39 +1,39 @@
 /**
- * POST /api/mcp/[name]/call
- *
+ * POST /api/mcp/[name]/call — invoke a declared tool through the orchestrator.
  * Body: { tool: string, arguments?: Record<string, unknown>, callerAgent?: string }
- *
- * Routes a tool call through the live orchestrator. If the MCP isn't spawned
- * yet, the orchestrator boots it from the persisted manifest.
  */
-
 import { NextRequest, NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import { db } from "@/lib/db";
 import { getOrchestrator } from "@/lib/mcp/runtime";
-
-const prisma = new PrismaClient();
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { name: string } },
+  { params }: { params: Promise<{ name: string }> },
 ) {
-  const body = await req.json();
-  const { tool, arguments: args = {}, callerAgent } = body;
-
-  if (!tool) {
-    return NextResponse.json({ error: "missing_tool" }, { status: 400 });
-  }
-
-  const pkg = await prisma.mcpPackage.findUnique({ where: { name: params.name } });
-  if (!pkg) {
-    return NextResponse.json({ error: "not_found", name: params.name }, { status: 404 });
-  }
-
-  const orch = getOrchestrator();
   try {
-    const result = await orch.callTool(pkg.name, tool, args, { callerAgent });
+    const { name } = await params;
+    const body = await req.json();
+    const tool = body?.tool;
+    const args = body?.arguments ?? {};
+    const callerAgent = body?.callerAgent;
+
+    if (typeof tool !== "string" || !tool.trim()) {
+      return NextResponse.json({ error: "missing_tool" }, { status: 400 });
+    }
+    if (!args || typeof args !== "object" || Array.isArray(args)) {
+      return NextResponse.json({ error: "invalid_arguments" }, { status: 400 });
+    }
+
+    const pkg = await db.mcpPackage.findUnique({ where: { name } });
+    if (!pkg) return NextResponse.json({ error: "not_found", name }, { status: 404 });
+
+    const result = await getOrchestrator().callTool(pkg.name, tool, args, { callerAgent });
     return NextResponse.json({ ok: true, tool, result });
-  } catch (e: any) {
-    return NextResponse.json({ ok: false, tool, error: e.message ?? String(e) }, { status: 502 });
+  } catch (error) {
+    console.error("[/api/mcp/[name]/call POST]", error);
+    return NextResponse.json(
+      { ok: false, error: error instanceof Error ? error.message : "MCP call failed" },
+      { status: 502 },
+    );
   }
 }
