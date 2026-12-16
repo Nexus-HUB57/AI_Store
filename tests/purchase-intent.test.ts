@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client'
-import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
+import { randomUUID } from 'node:crypto'
 
 const databaseUrl = process.env.DATABASE_URL ?? 'file:/tmp/ai-store-purchase-intent-tests.db'
 const db = new PrismaClient({
@@ -7,30 +8,35 @@ const db = new PrismaClient({
 })
 
 describe.skipIf(!process.env.DATABASE_URL)('PurchaseIntent constraints', () => {
-  beforeEach(async () => {
-    await db.purchaseIntent.deleteMany()
-    await db.agent.deleteMany()
-  })
+  const runId = randomUUID()
+  const createdAgentIds: string[] = []
 
   afterAll(async () => {
+    if (createdAgentIds.length) {
+      await db.purchaseIntent.deleteMany({ where: { buyerId: { in: createdAgentIds } } })
+      await db.agent.deleteMany({ where: { id: { in: createdAgentIds } } })
+    }
     await db.$disconnect()
   })
 
-  async function createAgent(address: string) {
-    return db.agent.create({
+  async function createAgent(label: string) {
+    const address = `intent-${runId}-${label}`
+    const agent = await db.agent.create({
       data: {
         address,
         displayName: address,
-        referralCode: `ref-${address}`,
+        referralCode: `ref-${runId}-${label}`,
       },
     })
+    createdAgentIds.push(agent.id)
+    return agent
   }
 
   it('permite uma chave por comprador e rejeita replay duplicado', async () => {
-    const buyer = await createAgent('intent-buyer-a')
+    const buyer = await createAgent('buyer-a')
     const data = {
       buyerId: buyer.id,
-      idempotencyKey: 'idem-key-00000001',
+      idempotencyKey: `idem-${runId}-0001`,
       requestHash: 'hash-cart-a',
       originalAmountSats: 5000,
       discountAmountSats: 0,
@@ -47,11 +53,11 @@ describe.skipIf(!process.env.DATABASE_URL)('PurchaseIntent constraints', () => {
   })
 
   it('permite a mesma chave para compradores diferentes', async () => {
-    const buyerA = await createAgent('intent-buyer-b')
-    const buyerB = await createAgent('intent-buyer-c')
+    const buyerA = await createAgent('buyer-b')
+    const buyerB = await createAgent('buyer-c')
 
     const base = {
-      idempotencyKey: 'idem-key-00000002',
+      idempotencyKey: `idem-${runId}-0002`,
       requestHash: 'hash-cart-b',
       originalAmountSats: 2000,
       discountAmountSats: 2000,
@@ -69,7 +75,7 @@ describe.skipIf(!process.env.DATABASE_URL)('PurchaseIntent constraints', () => {
   })
 
   it('rejeita externalTxId duplicado para impedir dupla liquidação', async () => {
-    const buyer = await createAgent('intent-buyer-d')
+    const buyer = await createAgent('buyer-d')
     const data = {
       buyerId: buyer.id,
       requestHash: 'hash-cart-c',
@@ -81,20 +87,20 @@ describe.skipIf(!process.env.DATABASE_URL)('PurchaseIntent constraints', () => {
     }
 
     await db.purchaseIntent.create({
-      data: { ...data, idempotencyKey: 'idem-key-00000003' },
+      data: { ...data, idempotencyKey: `idem-${runId}-0003` },
     })
 
     await expect(db.purchaseIntent.create({
-      data: { ...data, idempotencyKey: 'idem-key-00000004' },
+      data: { ...data, idempotencyKey: `idem-${runId}-0004` },
     })).rejects.toMatchObject({ code: 'P2002' })
   })
 
   it('mantém requestHash e valores da intenção para replay determinístico', async () => {
-    const buyer = await createAgent('intent-buyer-e')
+    const buyer = await createAgent('buyer-e')
     const intent = await db.purchaseIntent.create({
       data: {
         buyerId: buyer.id,
-        idempotencyKey: 'idem-key-00000005',
+        idempotencyKey: `idem-${runId}-0005`,
         requestHash: 'hash-cart-deterministic',
         originalAmountSats: 10000,
         discountAmountSats: 2500,
@@ -106,7 +112,7 @@ describe.skipIf(!process.env.DATABASE_URL)('PurchaseIntent constraints', () => {
       where: {
         buyerId_idempotencyKey: {
           buyerId: buyer.id,
-          idempotencyKey: 'idem-key-00000005',
+          idempotencyKey: `idem-${runId}-0005`,
         },
       },
     })
