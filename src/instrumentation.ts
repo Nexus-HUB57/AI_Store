@@ -11,7 +11,7 @@
  * Reference: https://nextjs.org/docs/app/building-your-application/optimizing/instrumentation
  */
 
-import { PrismaClient } from "@prisma/client";
+import { db } from "./lib/db";
 
 export async function register() {
   // Only run in the Node.js runtime (skip Edge / browser bundles).
@@ -20,9 +20,8 @@ export async function register() {
   try {
     // Dynamic import so that the mcp runtime (which references Prisma + zod)
     // is only loaded on the server and never bundled into the client.
-    const { hydrateFromPrisma } = await import("../mcp/src/lib/mcp/runtime");
-    const prisma = new PrismaClient();
-    const n = await hydrateFromPrisma(prisma);
+    const { hydrateFromPrisma } = await import("./lib/mcp/runtime");
+    const n = await hydrateFromPrisma(db);
     // eslint-disable-next-line no-console
     console.log(`[instrumentation] MCP orchestrator hydrated with ${n} packages`);
   } catch (e: any) {
