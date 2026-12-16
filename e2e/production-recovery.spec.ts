@@ -27,7 +27,7 @@ test.describe('AI Store production recovery gate', () => {
     const mcpHealth = await request.get(`${basePath}/api/mcp/health`)
     expect(mcpHealth.status(), 'MCP health endpoint must not return 5xx').toBeLessThan(500)
 
-    await page.goto('./', { waitUntil: 'domcontentloaded' })
+    await page.goto(`${basePath}/`, { waitUntil: 'domcontentloaded' })
     await expect(page.getByRole('heading', { name: /AI Store/i })).toBeVisible()
     await expect(page.getByText(/Erro Inesperado/i)).toHaveCount(0)
     await expect(page.locator('main')).toBeVisible()
