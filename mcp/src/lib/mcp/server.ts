@@ -98,10 +98,27 @@ export class McpServer {
     schema: ZodTypeAny,
     description: string,
     handler: ToolHandler,
+  ): void;
+  tool(
+    name: string,
+    description: string,
+    shape: z.ZodRawShape,
+    handler: ToolHandler,
+  ): void;
+  tool(
+    name: string,
+    schemaOrDescription: ZodTypeAny | string,
+    descriptionOrShape: string | z.ZodRawShape,
+    handler: ToolHandler,
   ): void {
-    const jsonSchema = zodToJsonSchema(schema);
+    const schema = typeof schemaOrDescription === "string"
+      ? z.object(descriptionOrShape as z.ZodRawShape)
+      : schemaOrDescription;
+    const description = typeof schemaOrDescription === "string"
+      ? schemaOrDescription
+      : descriptionOrShape as string;
     this.tools.set(name, {
-      tool: { name, description, inputSchema: jsonSchema },
+      tool: { name, description, inputSchema: zodToJsonSchema(schema) },
       handler,
       schema,
     });
@@ -118,6 +135,11 @@ export class McpServer {
     process.stdin.on("end", () => process.exit(0));
     this.log("info", `${this.impl.name} v${this.impl.version} ready (stdio)`);
     // We don't need to spawn — we ARE the server.
+  }
+
+  /** Backward-compatible entry point used by MCP server packages. */
+  async start(): Promise<void> {
+    await this.startStdio();
   }
 
   /** Connect this server as a stdio child process (used for local exec). */
