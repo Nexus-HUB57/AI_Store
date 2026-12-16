@@ -1,34 +1,46 @@
 import { PrismaClient } from '@prisma/client'
-import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
+import { randomUUID } from 'node:crypto'
 import { createPurchaseIntentAndOutbox } from '@/lib/purchase-outbox-worker'
 
 const databaseUrl = process.env.DATABASE_URL ?? 'file:/tmp/ai-store-purchase-outbox-tests.db'
 const db = new PrismaClient({ datasources: { db: { url: databaseUrl } } })
 
 describe.skipIf(!process.env.DATABASE_URL)('Purchase outbox', () => {
-  beforeEach(async () => {
-    await db.purchaseOutbox.deleteMany()
-    await db.purchaseIntent.deleteMany()
-    await db.agent.deleteMany()
-  })
+  const runId = randomUUID()
+  const createdAgentIds: string[] = []
+  const createdIntentIds: string[] = []
 
   afterAll(async () => {
+    if (createdIntentIds.length) {
+      await db.purchaseOutbox.deleteMany({ where: { intentId: { in: createdIntentIds } } })
+      await db.purchaseIntent.deleteMany({ where: { id: { in: createdIntentIds } } })
+    }
+    if (createdAgentIds.length) {
+      await db.agent.deleteMany({ where: { id: { in: createdAgentIds } } })
+    }
     await db.$disconnect()
   })
 
-  it('persiste intenção e outbox no mesmo fluxo antes de qualquer worker', async () => {
+  async function createBuyer(label: string) {
     const buyer = await db.agent.create({
       data: {
-        address: 'outbox-buyer-a',
-        displayName: 'Outbox Buyer A',
-        referralCode: 'outbox-a',
+        address: `outbox-${runId}-${label}`,
+        displayName: `Outbox ${label}`,
+        referralCode: `outbox-${runId}-${label}`,
       },
     })
+    createdAgentIds.push(buyer.id)
+    return buyer
+  }
+
+  it('persiste intenção e outbox no mesmo fluxo antes de qualquer worker', async () => {
+    const buyer = await createBuyer('buyer-a')
 
     const intent = await createPurchaseIntentAndOutbox({
       buyerId: buyer.id,
-      idempotencyKey: 'outbox-key-00000001',
-      requestHash: 'outbox-hash-a',
+      idempotencyKey: `outbox-${runId}-0001`,
+      requestHash: `outbox-hash-${runId}-a`,
       payload: {
         items: [{
           id: 'product-a',
@@ -50,6 +62,7 @@ describe.skipIf(!process.env.DATABASE_URL)('Purchase outbox', () => {
       chargedAmountSats: 5000,
     })
 
+    createdIntentIds.push(intent.id)
     const persisted = await db.purchaseIntent.findUnique({
       where: { id: intent.id },
       include: { outbox: true },
@@ -62,18 +75,12 @@ describe.skipIf(!process.env.DATABASE_URL)('Purchase outbox', () => {
   })
 
   it('não cria segunda outbox quando a chave do comprador colide', async () => {
-    const buyer = await db.agent.create({
-      data: {
-        address: 'outbox-buyer-b',
-        displayName: 'Outbox Buyer B',
-        referralCode: 'outbox-b',
-      },
-    })
+    const buyer = await createBuyer('buyer-b')
 
     const input = {
       buyerId: buyer.id,
-      idempotencyKey: 'outbox-key-00000002',
-      requestHash: 'outbox-hash-b',
+      idempotencyKey: `outbox-${runId}-0002`,
+      requestHash: `outbox-hash-${runId}-b`,
       payload: {
         items: [{ id: 'product-b', nome: 'Product B', precoSats: 3000, originalPrice: 3000, discountAmount: 0, chargedPrice: 3000, tier: 'none', tierLabel: '' }],
         totalOriginal: 3000,
@@ -86,8 +93,9 @@ describe.skipIf(!process.env.DATABASE_URL)('Purchase outbox', () => {
       chargedAmountSats: 3000,
     }
 
-    await createPurchaseIntentAndOutbox(input)
+    const created = await createPurchaseIntentAndOutbox(input)
+    createdIntentIds.push(created.id)
     await expect(createPurchaseIntentAndOutbox(input)).rejects.toMatchObject({ code: 'P2002' })
-    expect(await db.purchaseOutbox.count()).toBe(1)
+    expect(await db.purchaseOutbox.count({ where: { intentId: created.id } })).toBe(1)
   })
 })
