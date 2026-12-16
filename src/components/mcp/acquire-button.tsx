@@ -24,7 +24,7 @@ interface Props {
   installed?: boolean;
 }
 
-type AcquireState = "idle" | "installing" | "installed" | "error";
+type AcquireState = "idle" | "installing" | "installed" | "releasing" | "error";
 
 export function AcquireButton({ mcpName, initialRuntime, installed: initialInstalled }: Props) {
   const router = useRouter();
@@ -32,14 +32,14 @@ export function AcquireButton({ mcpName, initialRuntime, installed: initialInsta
     initialInstalled || initialRuntime ? "installed" : "idle",
   );
   const [error, setError] = useState<string | null>(null);
-  const [runtime, setRuntime] = useState(initialRuntime);
+  const [runtime, setRuntime] = useState<typeof initialRuntime | null>(initialRuntime ?? null);
 
   useEffect(() => {
     setState(initialInstalled || initialRuntime ? "installed" : "idle");
   }, [initialInstalled, initialRuntime, mcpName]);
 
   async function acquire() {
-    setState("installing");
+    setState("releasing");
     setError(null);
     try {
       const agentId = typeof window !== "undefined" ? localStorage.getItem("agent_address") : null;
@@ -52,6 +52,7 @@ export function AcquireButton({ mcpName, initialRuntime, installed: initialInsta
       if (!res.ok || !data.ok) {
         throw new Error(data.error || `HTTP ${res.status}`);
       }
+      if (!data.spawned) throw new Error(data.spawnError || "MCP process did not start");
       setState("installed");
       setRuntime({ status: data.spawned ? "ready" : "starting", callCount: 0, uptime: 0 });
       router.refresh();
@@ -82,15 +83,15 @@ export function AcquireButton({ mcpName, initialRuntime, installed: initialInsta
     }
   }
 
-  if (state === "installed") {
+  if (state === "installed" || state === "releasing") {
     return (
       <div className="mt-5 space-y-2">
         <button
           onClick={release}
-          disabled={state === "installing"}
+          disabled={state === "releasing"}
           className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 px-4 py-2.5 text-sm font-semibold text-white transition"
         >
-          ✓ Installed — Release
+          {state === "releasing" ? "Releasing…" : "✓ Installed — Release"}
         </button>
         <p className="text-xs text-zinc-500 text-center">
           MCP is part of your toolbox

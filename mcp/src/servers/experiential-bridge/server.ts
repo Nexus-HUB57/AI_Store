@@ -18,6 +18,8 @@
  *   bun run mcp/src/servers/experiential-bridge/server.ts
  */
 
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { z } from "zod";
 import { McpServer } from "../../lib/mcp/server";
 
@@ -35,26 +37,27 @@ const server = new McpServer({
 
 // --- subprocess helper -----------------------------------------------------
 
+const execFileAsync = promisify(execFile);
+
 async function execExp(args: string[]): Promise<string> {
-  const proc = Bun.spawn(["exp", ...args], {
-    cwd: EXP_ROOT,
-    env: {
-      ...process.env,
-      PYTHONUNBUFFERED: "1",
-      EXP_NON_INTERACTIVE: "1",
-      EXP_ROOT,
-    },
-    stdout: "pipe",
-    stderr: "pipe",
-    timeout: EXP_TIMEOUT_MS,
-  });
-  const stdout = await new Response(proc.stdout).text();
-  const stderr = await new Response(proc.stderr).text();
-  const code = await proc.exited;
-  if (code !== 0) {
-    throw new Error(`exp ${args.join(" ")} exit ${code}: ${stderr.trim() || stdout.trim()}`);
+  try {
+    const { stdout } = await execFileAsync("exp", args, {
+      cwd: EXP_ROOT,
+      env: {
+        ...process.env,
+        PYTHONUNBUFFERED: "1",
+        EXP_NON_INTERACTIVE: "1",
+        EXP_ROOT,
+      },
+      timeout: EXP_TIMEOUT_MS,
+      maxBuffer: 10 * 1024 * 1024,
+      encoding: "utf8",
+    });
+    return stdout.trim();
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`exp ${args.join(" ")} failed: ${detail}`);
   }
-  return stdout.trim();
 }
 
 async function fetchJson(url: string): Promise<unknown> {
