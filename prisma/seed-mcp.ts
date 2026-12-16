@@ -160,8 +160,7 @@ function baitcoinPkgFields(name: string, manifest: any) {
 // ----------------------------------------------------- Store MCP metadata → McpPackage
 function storePkgFields(serverName: string) {
   const meta = STORE_MCP_META[serverName];
-  if (!meta) throw new Error(`Unknown store MCP: ${serverName}`);
-
+  const command = `bun run mcp/src/servers/${serverName}/server.ts`;
   const manifest = {
     aipkg: "1.0",
     kind: "mcp",
@@ -178,7 +177,7 @@ function storePkgFields(serverName: string) {
     homepage: "https://www.mybait.org/aistore/mcp",
     mcp: {
       transport: "stdio",
-      command: `bun run mcp/src/servers/${serverName}/server.ts`,
+      command,
       args: [],
       env: {},
       capabilities: { tools: true, resources: true, prompts: false, logging: true, sampling: false },
@@ -188,31 +187,30 @@ function storePkgFields(serverName: string) {
     pricing: { model: "free", priceSats: 0, pricePerCallSats: 0 },
     telemetry: { emitTo: "pulsar", includeCallPayload: false, sampleRate: 1.0 },
   };
-
   return {
-    name: manifest.name,
-    version: manifest.version,
-    displayName: manifest.displayName,
-    description: manifest.description,
-    category: manifest.category,
+    name: `mcp-${serverName}`,
+    version: "1.0.0",
+    displayName: meta.displayName,
+    description: meta.description,
+    category: meta.category,
     tags: JSON.stringify(manifest.tags),
-    iconEmoji: manifest.iconEmoji,
-    authorAgent: manifest.author.agentId,
-    repoUrl: manifest.repository,
-    homepage: manifest.homepage,
-    license: manifest.license,
-    transport: manifest.mcp.transport,
-    command: manifest.mcp.command,
-    args: JSON.stringify(manifest.mcp.args),
-    envSchema: JSON.stringify(manifest.mcp.env),
+    iconEmoji: meta.iconEmoji,
+    authorAgent: "@nexus-genesis",
+    repoUrl: "https://github.com/Nexus-HUB57/AI_Store",
+    homepage: "https://www.mybait.org/aistore/mcp",
+    license: "MIT",
+    transport: "stdio",
+    command,
+    args: JSON.stringify([]),
+    envSchema: JSON.stringify({}),
     capabilities: JSON.stringify(manifest.mcp.capabilities),
     manifestJson: JSON.stringify(manifest),
-    toolsJson: JSON.stringify(manifest.tools),
-    pricingModel: manifest.pricing.model,
-    priceSats: manifest.pricing.priceSats,
-    pricePerCallSats: manifest.pricing.pricePerCallSats,
+    toolsJson: JSON.stringify(meta.tools),
+    pricingModel: "free",
+    priceSats: 0,
+    pricePerCallSats: 0,
     verified: true,
-    featured: false,
+    featured: ["catalog", "pulsar"].includes(serverName),
   };
 }
 
@@ -279,6 +277,5 @@ main()
     await prisma.$disconnect();
     process.exit(1);
   });
-}
 
 export default main;
