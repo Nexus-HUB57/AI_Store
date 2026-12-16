@@ -83,3 +83,4 @@ mcp/tests/_*.db-journal
 # MCP runtime artifacts (regenerated on every dev start)
 /data/
 /logs/
+db/*.bak
