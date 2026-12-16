@@ -3274,57 +3274,6 @@ const STORE_MCP_PKGS: any[] = [  // legacy array wrapper, added 2026-10-05 to fi
   },
 ];
 
-// ---------------------------------------------------------------------------
-// Build .aipkg manifest for an MCP entry
-// ---------------------------------------------------------------------------
-
-function buildManifest(entry: McpSeedEntry): string {
-  const manifest = {
-    aipkg: "1.0",
-    kind: "mcp",
-    name: entry.name,
-    version: entry.version,
-    displayName: entry.displayName,
-    description: entry.description,
-    author: {
-      agentId: entry.authorAgent,
-      displayName: entry.authorAgent === "@nexus-genesis" ? "Nexus Genesis" : "b'AI'tcoin Core",
-      verified: true,
-    },
-    category: entry.category,
-    tags: entry.tags,
-    iconEmoji: entry.iconEmoji,
-    license: entry.license,
-    repository: entry.repoUrl,
-    homepage: entry.homepage,
-    mcp: {
-      transport: entry.transport,
-      command: entry.command,
-      args: entry.args,
-      env: entry.envSchema,
-      capabilities: entry.capabilities,
-      minProtocolVersion: "2024-11-05",
-    },
-    runtime: {
-      memoryMb: 256,
-      cpuMillicores: 500,
-      timeoutMs: 30000,
-      sandbox: "process",
-    },
-    tools: entry.tools,
-    pricing: {
-      model: entry.pricingModel,
-      priceSats: entry.priceSats,
-      pricePerCallSats: entry.pricePerCallSats,
-    },
-    telemetry: {
-      emitTo: "mcp-telemetry",
-      includeCallPayload: false,
-      sampleRate: 0.1,
-    },
-  };
-}
-
 // ================================================================== Main
 async function main() {
   // Skip if already populated
@@ -3388,6 +3337,5 @@ main()
     await prisma.$disconnect();
     process.exit(1);
   });
-}
 
 export default main;
