@@ -120,6 +120,11 @@ export class McpServer {
     // We don't need to spawn — we ARE the server.
   }
 
+  /** Backward-compatible entry point used by MCP server packages. */
+  async start(): Promise<void> {
+    await this.startStdio();
+  }
+
   /** Connect this server as a stdio child process (used for local exec). */
   async connectAsProcess(command: string, args: string[] = [], env: Record<string, string> = {}): Promise<ChildProcess> {
     const proc = spawn(command, args, {
