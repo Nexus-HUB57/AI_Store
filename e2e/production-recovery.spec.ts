@@ -25,7 +25,10 @@ test.describe('AI Store production recovery gate', () => {
     expect(productBody.products.length).toBeGreaterThan(0)
 
     const mcpHealth = await request.get(`${basePath}/api/mcp/health`)
-    expect(mcpHealth.status(), 'MCP health endpoint must not return 5xx').toBeLessThan(500)
+    expect(mcpHealth.status(), 'MCP health endpoint must return a valid health response').toBe(200)
+    const mcpBody = await mcpHealth.json()
+    expect(Array.isArray(mcpBody.running)).toBeTruthy()
+    expect(typeof mcpBody.healthy).toBe('boolean')
 
     await page.goto(`${basePath}/`, { waitUntil: 'domcontentloaded' })
     await expect(page.getByRole('heading', { name: /AI Store/i })).toBeVisible()
