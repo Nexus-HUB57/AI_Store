@@ -7,7 +7,7 @@ test.describe('AI Store production recovery gate', () => {
     const rootApiRequests: string[] = []
     page.on('request', (req) => {
       const url = new URL(req.url())
-      if (/^\\/api(?:\\/|$)/.test(url.pathname)) rootApiRequests.push(url.pathname)
+      if (url.pathname === '/api' || url.pathname.startsWith('/api/')) rootApiRequests.push(url.pathname)
     })
 
     const health = await request.get(`${basePath}/api/health`)
