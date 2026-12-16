@@ -36,8 +36,8 @@ RUN openssl req -x509 -newkey rsa:2048 \
     -subj "/C=BR/ST=SP/L=SaoPaulo/O=Nexus-AI-OS/CN=localhost" \
     2>/dev/null
 
-# Copy seeded DB (if exists)
-COPY --from=builder --chown=nextjs:nodejs /app/db/custom.db ./db/custom.db 2>/dev/null || true
+# SQLite data is supplied by the persistent /app/db volume at runtime.
+# Never bake a developer or CI database into the production image.
 
 COPY --from=builder /app/public ./public
 
