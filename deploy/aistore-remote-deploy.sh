@@ -79,7 +79,11 @@ echo "pinned: $(git log -1 --format='%h %s') (untracked colidentes em $UNTRACKED
 export DATABASE_URL="$(grep '^DATABASE_URL=' /home/aistore/app/.env.local | cut -d= -f2-)"
 export NODE_ENV=production
 export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=2048}"
-npm ci --no-audit --no-fund 2>&1 | tail -1
+# Prepare script (husky) roda git num checkout de outro usuário → falha como
+# root. HUSKY=0 pula hooks de dev; safe.directory neutraliza dubious ownership.
+export HUSKY=0
+git config --global --add safe.directory /home/aistore/app 2>/dev/null || true
+npm ci --no-audit --no-fund 2>&1 | tail -2
 npx prisma generate 2>&1 | tail -1
 npx prisma db push --skip-generate 2>&1 | tail -2
 
