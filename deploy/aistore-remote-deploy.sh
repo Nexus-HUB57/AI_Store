@@ -59,8 +59,18 @@ else
   git fetch origin "$SHA" --depth=1
 fi
 git cat-file -e "$SHA^{commit}" || { echo "::error::sha não encontrado no remote"; exit 1; }
-git checkout -q --detach "$SHA"
-echo "pinned: $(git log -1 --format='%h %s')"
+# Untracked que colidem com tracked do alvo (workflows/artifacts copiados
+# manualmente) → backup seletivo antes do checkout forçado
+UNTRACKED_BK="/home/aistore/backups/untracked-$TS"
+mkdir -p "$UNTRACKED_BK"
+git ls-files -o --exclude-standard | while IFS= read -r f; do
+  if git cat-file -e "$SHA:$f" 2>/dev/null && [ -f "$f" ]; then
+    mkdir -p "$UNTRACKED_BK/$(dirname "$f")"
+    cp -p "$f" "$UNTRACKED_BK/$f" || true
+  fi
+done
+git checkout -qf --detach "$SHA"
+echo "pinned: $(git log -1 --format='%h %s') (untracked colidentes em $UNTRACKED_BK)"
 
 export DATABASE_URL="$(grep '^DATABASE_URL=' /home/aistore/app/.env.local | cut -d= -f2-)"
 export NODE_ENV=production
