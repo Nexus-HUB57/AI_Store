@@ -22,10 +22,15 @@ DB=/home/aistore/app/db/prod.db
 BASE_URL_LOCAL="http://127.0.0.1:3000/aistore/api/health"
 TS=$(date +%Y%m%d-%H%M%S)
 STAGING="/home/aistore/incoming/standalone-$TS"
+LOG="/home/aistore/logs/remote-deploy-$TS.log"
+mkdir -p /home/aistore/logs
+# Observabilidade server-side: tudo que o runner vê também fica no VPS
+exec > >(tee -a "$LOG") 2>&1
 
 echo "════════════════════════════════════════════════════"
 echo " Remote Deploy — sha=$SHA — $(date -u +%FT%TZ)"
 echo "════════════════════════════════════════════════════"
+echo "diag: GIT_TOKEN presente=$([ -n "${GIT_TOKEN:-}" ] && echo yes || echo NO) len=${#GIT_TOKEN:-0} prefix=${GIT_TOKEN:0:4}…"
 
 # ── 1. Validação ─────────────────────────────────────────────
 [ -f "$TARBALL" ] || { echo "::error::tarball ausente: $TARBALL"; exit 1; }
@@ -44,9 +49,15 @@ PY
 
 # ── 3. Schema sync (checkout do sha + prisma db push) ────────
 cd "$APP"
-export GIT_TOKEN="${GIT_TOKEN:?GIT_TOKEN obrigatório}"
-git -c credential.helper='!f() { echo username=x-access-token; echo password=$GIT_TOKEN; }; f' \
-    fetch origin "$SHA" --depth=1 >/dev/null 2>&1 || git fetch origin "$SHA" --depth=1
+export GIT_TOKEN="${GIT_TOKEN:?GIT_TOKEN obrigatório (exportado pelo runner)}"
+if git -c credential.helper='!f() { echo username=x-access-token; echo password=$GIT_TOKEN; }; f' \
+    fetch origin "$SHA" --depth=1 2>"$LOG.fetch.err"; then
+  echo "fetch OK (autenticado)"
+else
+  echo "::warning::fetch autenticado falhou — stderr:"
+  cat "$LOG.fetch.err" || true
+  git fetch origin "$SHA" --depth=1
+fi
 git cat-file -e "$SHA^{commit}" || { echo "::error::sha não encontrado no remote"; exit 1; }
 git checkout -q --detach "$SHA"
 echo "pinned: $(git log -1 --format='%h %s')"
