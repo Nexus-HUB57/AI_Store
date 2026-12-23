@@ -83,7 +83,11 @@ export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=2048}"
 # root. HUSKY=0 pula hooks de dev; safe.directory neutraliza dubious ownership.
 export HUSKY=0
 git config --global --add safe.directory /home/aistore/app 2>/dev/null || true
-npm ci --no-audit --no-fund 2>&1 | tail -2
+# NODE_ENV=production faz o npm 10 omitir devDeps (omit=dev) → prepare
+# (husky, devDep) falharia com exit 127. --include=dev garante a árvore
+# completa: o servidor precisa de prisma (generate/push); o runner entrega
+# o tarball pré-construído.
+npm ci --include=dev --no-audit --no-fund 2>&1 | tail -2
 npx prisma generate 2>&1 | tail -1
 npx prisma db push --skip-generate 2>&1 | tail -2
 
