@@ -30,7 +30,11 @@ exec > >(tee -a "$LOG") 2>&1
 echo "════════════════════════════════════════════════════"
 echo " Remote Deploy — sha=$SHA — $(date -u +%FT%TZ)"
 echo "════════════════════════════════════════════════════"
-echo "diag: GIT_TOKEN presente=$([ -n "${GIT_TOKEN:-}" ] && echo yes || echo NO) len=${#GIT_TOKEN:-0} prefix=${GIT_TOKEN:0:4}…"
+if [ -n "${GIT_TOKEN:-}" ]; then
+  echo "diag: GIT_TOKEN presente len=${#GIT_TOKEN} prefix=${GIT_TOKEN:0:4}…"
+else
+  echo "diag: GIT_TOKEN AUSENTE (runner não exportou)"
+fi
 
 # ── 1. Validação ─────────────────────────────────────────────
 [ -f "$TARBALL" ] || { echo "::error::tarball ausente: $TARBALL"; exit 1; }
