@@ -283,7 +283,9 @@ _Gerado por DevOps PHD — AI Store Nexus v2.0.0 + BAIT MyLink Fund Audit — 20
 - [x] `deploy.yml`: ativação SSH migrada para o VPS (script versionado + `GIT_TOKEN` efêmero + fallback legado)
 - [x] Secrets: `SSH_HOST`/`SSH_PORT`/`SSH_USER`/`SSH_PRIVATE_KEY` (ed25519 sem passphrase) atualizados via API
 - [x] Produção restaurada manualmente (bridge): build `DjpSdhlgzP_bzwCYsAKJX`, `/api/mcp` 200, `McpPackage=34`/`McpTool=199`
-- [x] Pipeline end-to-end validado por `workflow_dispatch` (run #167: validate/build/test/release ✓)
+- [x] Pipeline end-to-end **100% verde** (run #178: validate/test/build/**publish SSH→VPS**/release ✓)
+- [x] Fix do caminho crítico do remote deploy (via log server-side): bad substitution `${#VAR:-default}` (#37), colisão untracked↔tracked no checkout (#38), `npm ci` omitindo devDeps com `NODE_ENV=production` (#39/#40)
+- [x] Pós-deploy pipeline: BUILD_ID `YLDmKvp3_R2EPzb6M6hNq`, health `mcpServers=34`/`mcpTools=199`, zero "Erro Inesperado", `AISTORE_COMMIT_SHA` pinado em main
 
 ### F.3 Sincronização b'AI'tcoin ⇄ AI Store
 
