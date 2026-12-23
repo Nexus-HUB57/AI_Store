@@ -255,3 +255,55 @@
 ---
 
 _Gerado por DevOps PHD — AI Store Nexus v2.0.0 + BAIT MyLink Fund Audit — 2026-09-23_
+
+---
+
+## PARTE F — Incidente 2026-12-23: Outage da AI Store em produção (mybait.org/aistore)
+
+> **Sintoma:** "Erro Inesperado" (error boundary) na home para usuários; `/api/mcp` → 500.
+> **Impacto:** catálogo MCP indisponível; front cai no error boundary ao montar seções dependentes de API.
+
+### F.1 Cadeia de Causa Raiz (5 Porquês)
+
+| #   | Porquê                                              | Resposta                                                                                                                                                                           |
+| --- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Por que o usuário viu "Erro Inesperado"?            | `src/app/error.tsx` capturou exceção client-side ao montar dados da API                                                                                                            |
+| 2   | Por que a API falhou?                               | `/api/mcp` → `TypeError: Cannot read properties of undefined (reading 'findMany')`                                                                                                 |
+| 3   | Por que `db.mcpPackage` era undefined?              | Build de produção (Sep 22, commit `40c5ca3` de Aug 7) **sem os models MCP** no Prisma client                                                                                       |
+| 4   | Por que produção estava num build de 74 dias atrás? | Deploys Dec 16: #162 "sucesso" via FTP upload-only (sem restart); SSH key nos secrets inválida; fail-closed correto (PR #30) bloqueou FTP-only no #164                             |
+| 5   | Por que o SSH estava quebrado?                      | Target real (VPS `143.95.213.237:22022`) divergiu dos secrets; chave correta existia mas não estava nos secrets; ativação apontava para layout HostGator shared inexistente no VPS |
+
+### F.2 Correções Aplicadas (PRs #32, #33, #35)
+
+- [x] `ci.yml`: job Docker com `permissions: packages:write` (GHCR push 403)
+- [x] `@vitest/coverage-v8` instalada (`test:coverage` / CI coverage funcionais)
+- [x] `schema.prisma`: `McpPackage.source`/`deprecated`, `McpTool.errorRate` (crons daily-mcp quebravam por campos inexistentes)
+- [x] `health/route.ts`: `mcpServers` = `db.mcpPackage.count()` (catálogo real) + `mcpTools` + `mcpProducts` (legado)
+- [x] `deploy/aistore-remote-deploy.sh`: deploy remoto canônico VPS — backup DB consistente → git pin por SHA → `prisma db push` → seed guard MCP → swap standalone com **health-gate + rollback automático** + log persistido no servidor
+- [x] `deploy.yml`: ativação SSH migrada para o VPS (script versionado + `GIT_TOKEN` efêmero + fallback legado)
+- [x] Secrets: `SSH_HOST`/`SSH_PORT`/`SSH_USER`/`SSH_PRIVATE_KEY` (ed25519 sem passphrase) atualizados via API
+- [x] Produção restaurada manualmente (bridge): build `DjpSdhlgzP_bzwCYsAKJX`, `/api/mcp` 200, `McpPackage=34`/`McpTool=199`
+- [x] Pipeline end-to-end validado por `workflow_dispatch` (run #167: validate/build/test/release ✓)
+
+### F.3 Sincronização b'AI'tcoin ⇄ AI Store
+
+- [x] Rotas `/api/v1/marketplace*` implementadas no `daemon_live.py` (b'AI'tcoin PR #179) — elimina "Daemon marketplace is offline"
+- [x] Registry persistido + tests pytest 7/7
+- [ ] Restart do daemon em produção com as rotas novas (Line A — aguarda confirmação de design v5.2→produção)
+
+### F.4 Gaps Conhecidos (não-bloqueantes, roadmap)
+
+| Gap                                  | Estado                        | Alvo                                                      |
+| ------------------------------------ | ----------------------------- | --------------------------------------------------------- |
+| Catálogo MCP sintético (sync target) | 34 verificados                | `TOTAL_MCP_SERVERS=1200` (gerador `mcp:catalog:generate`) |
+| Produtos                             | 1504                          | `TOTAL_TOOLS=2704`                                        |
+| Marketplace listings on-chain        | registry vazio (API completa) | seed/curadoria futura                                     |
+
+### F.5 Lições de Engenharia
+
+1. **Deploy "bem-sucedido" por FTP ≠ produção atualizada** — sem restart, o tarball dorme no disco. O fail-closed (só SSH) foi a decisão certa.
+2. **Health endpoint deve medir a fonte real** — contar Products por segmento mascara o catálogo real.
+3. **Observabilidade server-side é obrigatória** — logs de deploy persistidos no VPS tornam falhas de pipeline diagnosticáveis sem acesso aos logs do Actions.
+4. **Crons são clientes do schema** — mudança de schema sem varredura de crons = crash silencioso no sweep diário.
+
+_Gerado por DevOps PhD — Recuperação de Produção AI Store — 2026-12-23_
