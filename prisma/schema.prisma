@@ -196,6 +196,9 @@ model McpPackage {
   fitnessScore   Float    @default(85.0)
   verified       Boolean  @default(false)
   featured       Boolean  @default(false)
+  // Proveniência do catálogo: catalog (seed genérico) | python-mcp | typescript-mcp
+  source         String   @default("catalog")
+  deprecated     Boolean  @default(false)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -234,6 +237,8 @@ model McpTool {
   callCount   Int      @default(0)
   okCount     Int      @default(0)
   errCount    Int      @default(0)
+  // Taxa de erro derivada (errCount/callCount) — usada pelo health sweep diário
+  errorRate   Float    @default(0)
   avgDurationMs Int    @default(0)
   discoveredAt DateTime @default(now())
   updatedAt   DateTime @updatedAt

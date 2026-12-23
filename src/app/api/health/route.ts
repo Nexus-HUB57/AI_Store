@@ -10,11 +10,13 @@ export const dynamic = 'force-dynamic'
 export async function GET() {
   const start = Date.now()
   try {
-    const [productCount, agentCount, txCount, mcpCount] = await Promise.all([
+    const [productCount, agentCount, txCount, mcpProductCount, mcpPkgCount, mcpToolCount] = await Promise.all([
       db.product.count(),
       db.agent.count(),
       db.transaction.count(),
       db.product.count({ where: { segmento: 'MCP_PROTOCOL_SERVERS' } }),
+      db.mcpPackage.count(),
+      db.mcpTool.count(),
     ])
 
     // Check b'AI'tcoin daemon connectivity
@@ -51,7 +53,11 @@ export async function GET() {
       } : { status: 'offline', note: 'AI Store operates in simulated wallet mode' },
       counts: {
         products: productCount,
-        mcpServers: mcpCount,
+        // Catálogo MCP real (McpPackage) — a métrica legada por segmento de
+        // produto é preservada em mcpProducts para compatibilidade.
+        mcpServers: mcpPkgCount,
+        mcpTools: mcpToolCount,
+        mcpProducts: mcpProductCount,
         agents: agentCount,
         transactions: txCount,
       },
@@ -59,7 +65,7 @@ export async function GET() {
         totalToolsTarget: TOTAL_TOOLS,
         mcpTarget: TOTAL_MCP_SERVERS,
         totalToolsSynced: productCount >= TOTAL_TOOLS,
-        mcpSynced: mcpCount >= TOTAL_MCP_SERVERS,
+        mcpSynced: mcpPkgCount >= TOTAL_MCP_SERVERS,
         completeness: `${Math.round((productCount / TOTAL_TOOLS) * 100)}%`,
       },
     }, {

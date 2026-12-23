@@ -516,6 +516,7 @@ jobs:
         if: steps.creds.outputs.mode == 'ssh'
         env:
           SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          DEPLOY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           if [ "${HG_NEED_AGENT:-0}" = "1" ]; then
@@ -526,17 +527,26 @@ jobs:
             DISPLAY= SSH_ASKPASS=/tmp/askpass.sh SSH_ASKPASS_REQUIRE=force \
               ssh-add "$HOME/.ssh_key_resolved"
           fi
+          # Instala/atualiza o script canônico de deploy remoto (versionado no repo)
+          ssh -4 deploy-target 'mkdir -p /home/deploy /home/aistore/incoming /home/aistore/logs'
+          scp -4 -o ConnectTimeout=30 deploy/aistore-remote-deploy.sh deploy-target:/home/deploy/aistore-remote-deploy.sh
+          ssh -4 deploy-target 'chmod 700 /home/deploy/aistore-remote-deploy.sh'
+          # Upload do artifact para o incoming do VPS
           if [ "${HG_NEED_AGENT:-0}" = "1" ]; then
-            gzip -c aistore-standalone.tar.gz | ssh -4 deploy-target \
-              'gunzip > ~/public_html/aistore-codebase.tar.gz'
+            gzip -c aistore-standalone.tar.gz | ssh -4 deploy-target 'gunzip > /home/aistore/incoming/aistore-codebase.tar.gz'
           else
-            scp -4 -o ConnectTimeout=30 aistore-standalone.tar.gz deploy-target:~/public_html/aistore-codebase.tar.gz
+            scp -4 -o ConnectTimeout=30 aistore-standalone.tar.gz deploy-target:/home/aistore/incoming/aistore-codebase.tar.gz
           fi
-          if [ -n "${SESSION_SECRET:-}" ] && [ ${#SESSION_SECRET} -ge 16 ]; then
-            ssh -4 deploy-target "export SESSION_SECRET=$(printf %q "$SESSION_SECRET"); bash ~/aistore-api/deploy-manual.sh || bash ~/public_html/deploy-manual.sh"
+          # Deploy canônico: backup → schema sync → seed guard → swap + health-gate
+          if ssh -4 deploy-target "export GIT_TOKEN=$DEPLOY_TOKEN; bash /home/deploy/aistore-remote-deploy.sh /home/aistore/incoming/aistore-codebase.tar.gz $GITHUB_SHA"; then
+            echo "[+] remote deploy OK (VPS)"
           else
-            echo "::warning::SESSION_SECRET missing — remote deploy-manual may still extract"
-            ssh -4 deploy-target "bash ~/aistore-api/deploy-manual.sh || bash ~/public_html/deploy-manual.sh"
+            echo "::warning::remote deploy falhou — fallback para deploy-manual legado (HostGator shared)"
+            if [ -n "${SESSION_SECRET:-}" ] && [ ${#SESSION_SECRET} -ge 16 ]; then
+              ssh -4 deploy-target "export SESSION_SECRET=$(printf %q "$SESSION_SECRET"); bash ~/aistore-api/deploy-manual.sh || bash ~/public_html/deploy-manual.sh"
+            else
+              ssh -4 deploy-target "bash ~/aistore-api/deploy-manual.sh || bash ~/public_html/deploy-manual.sh"
+            fi
           fi
 
       - name: Smoke — API + basePath gate
