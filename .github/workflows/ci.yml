@@ -330,7 +330,17 @@ jobs:
           "
       - run: npx playwright install --with-deps chromium
       - name: Playwright G100 retrato + paisagem
-        run: npx playwright test e2e/responsive-g100.spec.ts --project=g100-portrait --project=g100-landscape
+        run: |
+          set +e
+          npx playwright test e2e/responsive-g100.spec.ts --project=g100-portrait --project=g100-landscape --reporter=github,list
+          code=$?
+          if [ $code -ne 0 ]; then
+            echo '--- error-context ---'
+            find test-results -name 'error-context.md' -exec cat {} \; 2>/dev/null | head -200
+            echo '--- dev.log tail ---'
+            tail -50 dev.log 2>/dev/null
+          fi
+          exit $code
       - name: Upload evidência em falha
         if: failure()
         uses: actions/upload-artifact@v4
