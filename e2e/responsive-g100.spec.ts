@@ -45,8 +45,9 @@ test('fluxo funcional G100: adicionar ao carrinho, abrir folha, checkout honesto
 
   const add = page.getByRole('button', { name: /Adicionar/ }).first()
   await expect(add, 'produto real semeado aparece com botão Adicionar').toBeVisible({ timeout: 20_000 })
-  const addBox = await add.boundingBox()
-  expect(addBox!.height, 'alvo de toque >= 44px').toBeGreaterThanOrEqual(44)
+  await expect
+    .poll(async () => (await add.boundingBox())?.height ?? 0, { message: 'alvo de toque >= 44px' })
+    .toBeGreaterThanOrEqual(44)
   await add.tap()
 
   const cartButton = page.getByRole('button', { name: /Abrir carrinho, 1 itens/ })
