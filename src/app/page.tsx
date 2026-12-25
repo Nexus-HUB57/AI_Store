@@ -5,7 +5,6 @@
  * Never throws into the error boundary on network / JSON failures.
  */
 import { useState, useEffect, useCallback } from 'react'
-import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -14,6 +13,8 @@ import {
 } from '@/components/ui/select'
 import dynamic from 'next/dynamic'
 import { apiUrl } from '@/lib/utils'
+import { ProductCard } from '@/components/store/product-card'
+import { useRouter } from 'next/navigation'
 
 const CartPanel = dynamic(
   () => import('@/components/store/cart-panel').then((m) => ({ default: m.CartPanel })),
@@ -36,6 +37,13 @@ interface Product {
   pulsarEnergy?: number
   iconEmoji?: string
   featured?: boolean
+  publicoAlvoAI?: string
+  disponibilidadeOS?: string
+  repoGithubUrl?: string
+  fitnessScore?: number
+  a2aExecutions?: number
+  version?: string
+  authorAgent?: string
 }
 
 interface Category {
@@ -71,6 +79,7 @@ async function safeJson(res: Response): Promise<Record<string, unknown> | null> 
 }
 
 export default function HomePage() {
+  const router = useRouter()
   const [stats, setStats] = useState<Stats | null>(null)
   const [products, setProducts] = useState<Product[]>([])
   const [total, setTotal] = useState(0)
@@ -133,8 +142,8 @@ export default function HomePage() {
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
       <header className="border-b border-white/5 px-4 py-4 flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-lg font-semibold">AI Store — Nexus AI-OS</h1>
+        <div className="min-w-0">
+          <h1 className="text-lg font-semibold truncate">AI Store — Nexus AI-OS</h1>
           <p className="text-xs text-zinc-500">
             {stats ? `${stats.total} produtos A2A` : loading ? 'Carregando…' : 'API offline'}
             {' · '}
@@ -149,7 +158,7 @@ export default function HomePage() {
           <p className="text-xs text-amber-400/90 font-mono">diag: {bootError}</p>
         )}
 
-        <div className="flex gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <Input
             placeholder="Buscar…"
             value={search}
@@ -157,7 +166,8 @@ export default function HomePage() {
               setSearch(e.target.value)
               setPage(1)
             }}
-            className="bg-zinc-900 border-zinc-800"
+            className="bg-zinc-900 border-zinc-800 min-w-0 flex-1 min-h-11"
+            aria-label="Buscar produtos"
           />
           <Select
             value={sort}
@@ -166,7 +176,7 @@ export default function HomePage() {
               setPage(1)
             }}
           >
-            <SelectTrigger className="w-40 bg-zinc-900 border-zinc-800">
+            <SelectTrigger aria-label="Ordenar produtos" className="w-full min-h-11 sm:w-40 bg-zinc-900 border-zinc-800">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -184,7 +194,7 @@ export default function HomePage() {
                 key={c.key}
                 size="sm"
                 variant={segmento === c.key ? 'default' : 'outline'}
-                className="text-xs"
+                className="text-xs min-h-11"
                 onClick={() => {
                   setSegmento(segmento === c.key ? 'all' : c.key)
                   setPage(1)
@@ -208,29 +218,42 @@ export default function HomePage() {
           </p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {products.map((p) => (
-              <Card key={p.id} className="border-white/5 bg-zinc-900/40">
-                <CardContent className="p-4 space-y-2">
-                  <div className="text-2xl">{p.iconEmoji || '📦'}</div>
-                  <h2 className="text-sm font-medium truncate">{p.nome}</h2>
-                  <p className="text-[11px] text-zinc-500 line-clamp-2">{p.coreBusiness}</p>
-                  <div className="flex justify-between text-[10px] text-zinc-500">
-                    <span>{p.downloads ?? 0} dl</span>
-                    <span className="text-amber-400">
-                      {Number(p.pulsarEnergy ?? 0).toFixed(0)}%
-                    </span>
-                  </div>
-                </CardContent>
-              </Card>
+            {products.map((p, i) => (
+              <ProductCard
+                key={p.id}
+                index={i}
+                onClick={() => { if (p.slug) router.push(`/product/${p.slug}`) }}
+                product={{
+                  id: p.id,
+                  nome: p.nome,
+                  slug: p.slug || p.id,
+                  segmento: p.segmento || 'AGENT_APPS',
+                  coreBusiness: p.coreBusiness || '',
+                  publicoAlvoAI: p.publicoAlvoAI || '',
+                  disponibilidadeOS: p.disponibilidadeOS || '',
+                  repoGithubUrl: p.repoGithubUrl || '',
+                  precoSats: p.precoSats ?? 0,
+                  downloads: p.downloads ?? 0,
+                  rating: p.rating ?? 0,
+                  pulsarEnergy: p.pulsarEnergy ?? 0,
+                  fitnessScore: p.fitnessScore ?? 0,
+                  a2aExecutions: p.a2aExecutions ?? 0,
+                  version: p.version || '1.0.0',
+                  authorAgent: p.authorAgent || '',
+                  iconEmoji: p.iconEmoji || '📦',
+                  featured: !!p.featured,
+                }}
+              />
             ))}
           </div>
         )}
 
-        <div className="flex items-center justify-center gap-3 pt-4">
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-4 pb-24">
           <Button
             size="sm"
             variant="outline"
             disabled={page <= 1}
+            className="min-h-11"
             onClick={() => setPage((p) => p - 1)}
           >
             Anterior
@@ -242,6 +265,7 @@ export default function HomePage() {
             size="sm"
             variant="outline"
             disabled={page >= totalPages}
+            className="min-h-11"
             onClick={() => setPage((p) => p + 1)}
           >
             Próxima

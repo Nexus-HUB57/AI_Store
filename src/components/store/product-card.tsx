@@ -129,7 +129,7 @@ export function ProductCard({ product, onClick, discountBadge, index, liveUpdate
                   <span className="text-sm font-bold font-mono text-emerald-400">{toBait(product.precoSats)} <span className="text-[10px] text-zinc-500 font-normal">BAIT</span></span>
                 )}
               </div>
-              <Button size="sm" variant="ghost" className={`h-7 text-[11px] px-2.5 transition-all rounded-lg ${inCart ? 'text-cyan-400 bg-cyan-500/10 hover:bg-cyan-500/15' : 'text-amber-400 hover:text-amber-300 hover:bg-amber-500/10'}`} onClick={handleAddToCart}>
+              <Button size="sm" variant="ghost" className={`min-h-11 sm:min-h-7 text-[11px] px-3 transition-all rounded-lg ${inCart ? 'text-cyan-400 bg-cyan-500/10 hover:bg-cyan-500/15' : 'text-amber-400 hover:text-amber-300 hover:bg-amber-500/10'}`} onClick={handleAddToCart}>
                 <motion.span animate={inCart ? { scale: [1, 1.3, 1] } : {}} transition={{ duration: 0.3 }}>{inCart ? <ShoppingCart className="w-3 h-3 mr-1" /> : <Plus className="w-3 h-3 mr-1" />}</motion.span>
                 {inCart ? 'No Carrinho' : 'Adicionar'}
               </Button>

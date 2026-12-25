@@ -87,8 +87,9 @@ export function CartPanel() {
     txId: string; items: PurchaseItemResult[]; totalDiscount: number; totalCharged: number; remaining: number
   } | null>(null)
   const [purchasing, setPurchasing] = useState(false)
+  const [purchaseError, setPurchaseError] = useState<string | null>(null)
 
-  const balance = isAuthenticated && agent ? agent.balanceSats : 500000
+  const balance = isAuthenticated && agent ? agent.balanceSats : 0
   const purchaseCount = isAuthenticated && agent ? agent.purchaseCount : 0
 
   // Calculate discount preview per item
@@ -107,8 +108,9 @@ export function CartPanel() {
   const totalCharged = itemsWithDiscount.reduce((s, i) => s + i.chargedPrice, 0)
 
   const handlePurchase = async () => {
-    if (!isAuthenticated || !agent) return
+    if (!isAuthenticated || !agent) { setPurchaseError('Conecte sua wallet para comprar.'); return }
     setPurchasing(true)
+    setPurchaseError(null)
 
     try {
       const res = await fetch('/api/cart', {
@@ -136,9 +138,12 @@ export function CartPanel() {
         useCartStore.getState().clearCart()
         await refreshAgent()
         setTimeout(() => setPurchaseResult(null), 10000)
+      } else {
+        setPurchaseError(data.error || data.message || 'Compra recusada pelo servidor — nada foi cobrado.')
       }
     } catch (e) {
       console.error('Purchase failed:', e)
+      setPurchaseError('Servidor indisponível — nada foi cobrado. Tente de novo.')
     }
     setPurchasing(false)
   }
@@ -153,7 +158,7 @@ export function CartPanel() {
   return (
     <>
       {/* Cart FAB + Pulsar Indicator */}
-      <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-3 items-end">
+      <div className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-4 sm:right-6 z-50 flex flex-col gap-3 items-end">
         {/* Pulsar Live Indicator */}
         <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-mono backdrop-blur-xl border transition-all ${
           connected
@@ -180,6 +185,8 @@ export function CartPanel() {
 
         {/* Cart FAB */}
         <button
+          type="button"
+          aria-label={items.length > 0 ? `Abrir carrinho, ${items.length} itens` : 'Abrir carrinho'}
           onClick={() => setCartOpen(true)}
           className="relative w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-white shadow-lg shadow-emerald-500/20 flex items-center justify-center transition-all hover:scale-105 active:scale-95"
         >
@@ -202,7 +209,7 @@ export function CartPanel() {
                 <SheetTitle className="text-base">Carrinho b&apos;AI&apos;tcoin</SheetTitle>
               </div>
               <Badge variant="outline" className="text-[10px] font-mono border-amber-500/30 bg-amber-500/10 text-amber-400">
-                {satsToBAIT(balance)} BAIT
+                {isAuthenticated && agent ? `${satsToBAIT(balance)} BAIT` : 'sem wallet'}
               </Badge>
             </div>
           </SheetHeader>
@@ -302,7 +309,7 @@ export function CartPanel() {
                         </div>
                         <button
                           onClick={() => removeItem(item.id)}
-                          className="text-zinc-600 hover:text-rose-400 transition-colors"
+                          aria-label={`Remover ${item.nome} do carrinho`} className="text-zinc-600 hover:text-rose-400 transition-colors min-w-11 min-h-11 flex items-center justify-center"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -345,6 +352,9 @@ export function CartPanel() {
                   </p>
                 )}
 
+                {purchaseError && (
+                  <p role="alert" className="text-xs text-rose-400 text-center">{purchaseError}</p>
+                )}
                 <div className="flex gap-2">
                   <Button
                     variant="outline"
@@ -355,7 +365,7 @@ export function CartPanel() {
                   </Button>
                   <Button
                     className="flex-1 bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white disabled:opacity-50"
-                    disabled={purchasing || !canAfford}
+                    disabled={purchasing || !isAuthenticated || !canAfford}
                     onClick={handlePurchase}
                   >
                     {purchasing ? (
