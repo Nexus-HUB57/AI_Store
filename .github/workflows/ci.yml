@@ -282,3 +282,71 @@ jobs:
             exit 1
           fi
           echo "Image $IMAGE_TAG verified successfully"
+
+  # ─── Stage 3b: Responsivo + funcional G100 (Lucas 2026-12-25) ───
+  e2e-g100:
+    name: E2E G100 responsivo e funcional
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      NODE_ENV: development
+      DATABASE_URL: file:./db/e2e-g100.db
+      SESSION_SECRET: ci-e2e-g100-secret-min-16-chars
+      NEXT_PUBLIC_BASE_PATH: /aistore
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: mkdir -p db
+      - run: npx prisma generate
+      - run: npx prisma db push
+      - name: Semear produto real de validação (source=github, não sintético)
+        run: |
+          node -e "
+          const { PrismaClient } = require('@prisma/client');
+          const db = new PrismaClient();
+          (async () => {
+            await db.product.upsert({
+              where: { slug: 'validacao-g100' },
+              update: {},
+              create: {
+                nome: 'Produto Real de Validação G100 com nome longo para truncamento',
+                slug: 'validacao-g100',
+                segmento: 'AGENT_APPS',
+                coreBusiness: 'Serviço executável usado para provar vitrine, busca e carrinho no viewport do moto g100.',
+                publicoAlvoAI: 'agentes',
+                disponibilidadeOS: 'linux',
+                repoGithubUrl: 'https://github.com/Nexus-HUB57/AI_Store',
+                precoSats: 1000,
+                source: 'github',
+                iconEmoji: '🛠️',
+              },
+            });
+            console.log('products', await db.product.count());
+            await db.\$disconnect();
+          })();
+          "
+      - run: npx playwright install --with-deps chromium
+      - name: Playwright G100 retrato + paisagem
+        run: |
+          set +e
+          npx playwright test e2e/responsive-g100.spec.ts --project=g100-portrait --project=g100-landscape --reporter=github,list
+          code=$?
+          if [ $code -ne 0 ]; then
+            echo '--- error-context ---'
+            find test-results -name 'error-context.md' -exec cat {} \; 2>/dev/null | head -200
+            echo '--- dev.log tail ---'
+            tail -50 dev.log 2>/dev/null
+          fi
+          exit $code
+      - name: Upload evidência em falha
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-g100-evidence
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 7

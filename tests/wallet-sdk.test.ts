@@ -1,4 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+vi.mock('@/lib/baitcoin-api', () => ({
+  checkBaitcoinHealth: async () => ({ online: false }),
+  getBaitcoinBalance: async () => ({ balance: 0 }),
+  getBaitcoinTokenInfo: async () => ({}),
+  transferBait: async () => { throw new Error('daemon_offline') },
+  getBaitcoinStatus: async () => ({}),
+  purchaseMarketplaceService: async () => ({}),
+  getBaitcoinMarketplaceStats: async () => ({}),
+}))
 import { BAITWalletSDK, formatSats, satsToBAIT, baitToSats, validateBaitAddress } from '@/lib/wallet-sdk'
 
 describe('b\'AI\'tcoin Wallet SDK', () => {
@@ -200,15 +209,12 @@ describe('b\'AI\'tcoin Wallet SDK', () => {
       expect(signed.signature).toMatch(/^bAI-sig-/)
     })
 
-    it('broadcasts transaction (simulated)', async () => {
+    it('broadcast sem daemon é fail-closed (nunca confirma simulação)', async () => {
       const tx = sdk.createTransaction({
         from: 'bAI_a', to: 'bAI_b', amountSats: 1000, type: 'purchase',
       })
       const signed = sdk.signTransaction(tx)
-      const receipt = await sdk.broadcast(signed)
-      expect(receipt.confirmed).toBe(true)
-      expect(receipt.blockHeight).toBeGreaterThan(0)
-      expect(receipt.confirmations).toBeGreaterThanOrEqual(1)
+      await expect(sdk.broadcast(signed)).rejects.toThrow(/daemon_offline/)
     })
   })
 })

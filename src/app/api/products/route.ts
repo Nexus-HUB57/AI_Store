@@ -90,7 +90,9 @@ export async function GET(req: NextRequest) {
     }
 
     // ─── Local DB fallback ───
-    const where: Record<string, unknown> = {}
+    // Vitrine real (Lucas 2026-12-25): catálogo sintético/catalog-only NÃO é
+    // produto entregável — fora da vitrine, contado e nomeado na resposta.
+    const where: Record<string, unknown> = { source: { notIn: ['synthetic', 'synthetic-catalog', 'catalog-only'] } }
 
     if (search) {
       const searchLower = search.toLowerCase()
@@ -130,10 +132,14 @@ export async function GET(req: NextRequest) {
 
     if (search) trackSearch(search, total)
 
+    const syntheticExcluded = await db.product.count({
+      where: { source: { in: ['synthetic', 'synthetic-catalog', 'catalog-only'] } },
+    })
     return NextResponse.json({
-      products,
+      products: products.map((p: Record<string, unknown>) => ({ ...p, catalogStatus: 'real' })),
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
       source: 'local',
+      syntheticExcluded,
     })
   } catch (error) {
     console.error('products API error:', error)

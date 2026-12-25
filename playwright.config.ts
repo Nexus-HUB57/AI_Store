@@ -93,6 +93,31 @@ export default defineConfig({
       },
     },
     {
+      // Moto g100 do Lucas — retrato e paisagem, toque real
+      name: 'g100-portrait',
+      testMatch: /responsive-g100\.spec\.ts/,
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: process.env.BASE_URL || localBase,
+        viewport: { width: 360, height: 800 },
+        hasTouch: true,
+        isMobile: true,
+        deviceScaleFactor: 2,
+      },
+    },
+    {
+      name: 'g100-landscape',
+      testMatch: /responsive-g100\.spec\.ts/,
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: process.env.BASE_URL || localBase,
+        viewport: { width: 800, height: 360 },
+        hasTouch: true,
+        isMobile: true,
+        deviceScaleFactor: 2,
+      },
+    },
+    {
       name: 'chromium-prod',
       use: {
         ...devices['Desktop Chrome'],
