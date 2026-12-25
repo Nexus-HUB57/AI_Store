@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync, existsSync } from 'fs'
-import { join } from 'path'
-const root = join(__dirname, '..')
+const root = process.cwd()
 describe('simulações erradicadas (Lucas 2026-12-25)', () => {
   it('wallet-sdk não confirma broadcast simulado', () => {
     const s = readFileSync(join(root, 'src/lib/wallet-sdk.ts'), 'utf8')
