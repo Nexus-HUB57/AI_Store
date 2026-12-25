@@ -200,15 +200,12 @@ describe('b\'AI\'tcoin Wallet SDK', () => {
       expect(signed.signature).toMatch(/^bAI-sig-/)
     })
 
-    it('broadcasts transaction (simulated)', async () => {
+    it('broadcast sem daemon é fail-closed (nunca confirma simulação)', async () => {
       const tx = sdk.createTransaction({
         from: 'bAI_a', to: 'bAI_b', amountSats: 1000, type: 'purchase',
       })
       const signed = sdk.signTransaction(tx)
-      const receipt = await sdk.broadcast(signed)
-      expect(receipt.confirmed).toBe(true)
-      expect(receipt.blockHeight).toBeGreaterThan(0)
-      expect(receipt.confirmations).toBeGreaterThanOrEqual(1)
+      await expect(sdk.broadcast(signed)).rejects.toThrow(/daemon_offline|settlement_unverified/)
     })
   })
 })

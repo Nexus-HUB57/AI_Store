@@ -84,3 +84,10 @@ mcp/tests/_*.db-journal
 /data/
 /logs/
 db/*.bak
+
+# Segurança (2026-12-25): material sensível nunca versionado
+/audit_package/
+/wallet_reports/
+*.db
+*.sqlite
+*private*key*

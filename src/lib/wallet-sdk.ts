@@ -2,10 +2,9 @@
  * b'AI'tcoin Wallet SDK — Phase 3 (Daemon-Native: Real On-Chain + AI Store Integration)
  * 
  * Connects to the real b'AI'tcoin daemon API when available.
- * Falls back to simulated mode for development and when daemon is offline.
- * 
- * Server-side: calls http://127.0.0.1:18445/api/v1/ (local daemon)
- * Client-side: uses simulation (browser can't call internal ports)
+ * FAIL-CLOSED (Lucas 2026-12-25, simulações erradicadas): sem daemon ou sem
+ * tx_hash verificável, broadcast LANÇA erro — nunca confirma simulação.
+ * Simulação só com BAIT_ALLOW_SIMULATION=true fora de produção (dev/teste).
  * 
  * BAIT denomination: 1 BAIT = 100,000,000 s'AI'toshis (8 decimals, Bitcoin-like)
  * AI Store display: prices shown in s'AI'toshis (daemon native unit)
@@ -220,38 +219,35 @@ export class BAITWalletSDK {
    * falls back to simulated broadcast.
    */
   async broadcast(tx: SignedTransaction): Promise<BroadcastReceipt> {
-    // Try real broadcast via daemon
     const daemonOnline = await this.isDaemonOnline()
     if (daemonOnline) {
-      try {
-        const result = await transferBait({
-          from: tx.from,
-          to: tx.to,
-          amount: tx.amountSats,
-        })
-        if (result.success) {
-          return {
-            txId: result.tx_hash || tx.txId,
-            confirmed: true,
-            blockHeight: result.block_height || 0,
-            confirmations: 1,
-            blockHash: `0x${this.hashStr(tx.txId).slice(0, 16)}...`,
-            timestamp: new Date().toISOString(),
-          }
+      const result = await transferBait({ from: tx.from, to: tx.to, amount: tx.amountSats })
+      // Liquidação real exige txid verificável do daemon. Sem tx_hash,
+      // não há confirmação — proibido fabricar receipt.
+      if (result.success && result.tx_hash) {
+        return {
+          txId: result.tx_hash,
+          confirmed: true,
+          blockHeight: result.block_height || 0,
+          confirmations: 1,
+          blockHash: '',
+          timestamp: new Date().toISOString(),
         }
-      } catch {
-        // Fall through to simulation
       }
+      throw new Error('settlement_unverified: daemon sem tx_hash verificável')
     }
-
-    // Simulated broadcast fallback
-    const blockHeight = 1847293 + Math.floor(Math.random() * 100)
+    const simulationAllowed =
+      process.env.BAIT_ALLOW_SIMULATION === 'true' && process.env.NODE_ENV !== 'production'
+    if (!simulationAllowed) {
+      throw new Error('daemon_offline: liquidação real indisponível (simulação proibida)')
+    }
+    // Dev/teste explícito apenas — nunca em produção, nunca como fallback silencioso.
     return {
-      txId: tx.txId,
-      confirmed: true,
-      blockHeight,
-      confirmations: Math.floor(Math.random() * 3) + 1,
-      blockHash: `0x${this.hashStr(tx.txId + Date.now().toString()).slice(0, 16)}...`,
+      txId: `SIMULATED-${tx.txId}`,
+      confirmed: false,
+      blockHeight: 0,
+      confirmations: 0,
+      blockHash: '',
       timestamp: new Date().toISOString(),
     }
   }
