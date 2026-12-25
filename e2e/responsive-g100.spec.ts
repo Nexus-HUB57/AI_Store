@@ -63,11 +63,16 @@ test('fluxo funcional G100: adicionar ao carrinho, abrir folha, checkout honesto
   await expect(checkout, 'sem wallet o checkout fica desabilitado, não estático fingindo').toBeDisabled()
 
   const viewport = page.viewportSize()!
-  const sheetBox = await page.locator('[data-slot="sheet-content"], [role="dialog"]').first().boundingBox()
-  if (sheetBox) {
-    expect(sheetBox.x).toBeGreaterThanOrEqual(-1)
-    expect(sheetBox.x + sheetBox.width).toBeLessThanOrEqual(viewport.width + 1)
-  }
+  const sheet = page.locator('[data-slot="sheet-content"]').first()
+  await expect
+    .poll(
+      async () => {
+        const box = await sheet.boundingBox()
+        return box ? box.x + box.width : Number.POSITIVE_INFINITY
+      },
+      { message: 'folha do carrinho assenta dentro da tela' },
+    )
+    .toBeLessThanOrEqual(viewport.width + 1)
   await expectNoHorizontalOverflow(page)
 })
 
